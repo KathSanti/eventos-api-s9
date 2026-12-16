@@ -2,27 +2,6 @@ name: eventos-ms
 
 services:
 
-  ms-bff:
-      image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-bff:${IMAGE_TAG:-latest}
-      container_name: ms-bff
-      restart: unless-stopped
-      environment:
-        SPRING_PROFILES_ACTIVE: prod
-        # El BFF llama a los otros microservicios por la red de Docker (nombre del contenedor)
-        COMPRAS_URL: http://ms-compras:8081
-        RESUMENES_URL: http://ms-resumenes:8082
-        ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
-        ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
-        ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
-        JAVA_TOOL_OPTIONS: "-Xmx256m -XX:MaxMetaspaceSize=128m"
-      depends_on:
-        - ms-compras
-        - ms-resumenes
-      ports:
-        - "8083:8083"
-      networks:
-        - cloudnative-net
-
   ms-compras:
     image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-compras:${IMAGE_TAG:-latest}
     container_name: ms-compras
@@ -41,16 +20,15 @@ services:
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       JAVA_TOOL_OPTIONS: "-Xmx384m -XX:MaxMetaspaceSize=128m"
-
     ports:
       - "8081:8081"
     networks:
-      - cloudnative-net #nombre red para que ms encuentre raabit  
+      - cloudnative-net   # red compartida con RabbitMQ
 
   ms-resumenes:
     image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-resumenes:${IMAGE_TAG:-latest}
     container_name: ms-resumenes
-    restart: unless-stopped   
+    restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
       RABBITMQ_HOST: rabbitmq
@@ -58,7 +36,7 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:?Falta S3_BUCKET}
-      # Credenciales lab aws
+      # Credenciales del lab de AWS
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
@@ -66,8 +44,8 @@ services:
       ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
       ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
       JAVA_TOOL_OPTIONS: "-Xmx320m -XX:MaxMetaspaceSize=128m"
+      # RDS: mismo servidor, su propia base
       DB_HOST: ${DB_HOST:?Falta DB_HOST (endpoint de RDS)}
-      #Credenciales Rds
       DB_PORT: ${DB_PORT:-3306}
       DB_USER: ${DB_USER:?Falta DB_USER}
       DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD}
@@ -75,8 +53,38 @@ services:
     ports:
       - "8082:8082"
     networks:
-      - cloudnative-net #nombre red para que ms encuentre raabit
+      - cloudnative-net
+
+  ms-bff:
+    image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-bff:${IMAGE_TAG:-latest}
+    container_name: ms-bff
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # El BFF llama a los otros microservicios por la red de Docker (nombre del contenedor)
+      COMPRAS_URL: http://ms-compras:8081
+      RESUMENES_URL: http://ms-resumenes:8082
+      ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
+      JAVA_TOOL_OPTIONS: "-Xmx256m -XX:MaxMetaspaceSize=128m"
+    depends_on:
+      - ms-compras
+      - ms-resumenes
+    ports:
+      - "8083:8083"
+    networks:
+      - cloudnative-net
+
+  frontend:
+    image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-frontend:${IMAGE_TAG:-latest}
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "8090:80"   # nginx escucha en el 80 dentro del contenedor
+    networks:
+      - cloudnative-net
 
 networks:
   cloudnative-net:
-    external: true        
+    external: true

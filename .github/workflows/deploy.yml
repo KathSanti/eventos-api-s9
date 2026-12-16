@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        servicio: [ms-compras, ms-resumenes, ms-bff]          # SPRINT: [ms-compras, ms-resumenes]
+        servicio: [ms-compras, ms-resumenes, ms-bff, frontend]          # SPRINT: [ms-compras, ms-resumenes]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
