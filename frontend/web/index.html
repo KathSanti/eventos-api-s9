@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eventos · Venta de entradas</title>
+  <style>
+    :root {
+      --fondo: #f4f5fb;
+      --tarjeta: #ffffff;
+      --texto: #1f2233;
+      --suave: #6b6f85;
+      --borde: #e3e5ef;
+      --primario: #4f46e5;
+      --primario-oscuro: #3f37c9;
+      --ok: #0f7b4f;
+      --ok-fondo: #e6f6ee;
+      --error: #b42318;
+      --error-fondo: #fdecea;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }   /* que 'hidden' gane aunque el elemento tenga display: grid */
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--fondo);
+      color: var(--texto);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--tarjeta);
+      border-bottom: 1px solid var(--borde);
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    header h1 { font-size: 20px; margin: 0; }
+    header h1 span { color: var(--primario); }
+    #usuario { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .rol {
+      background: #eef0ff;
+      color: var(--primario-oscuro);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    main { max-width: 1050px; margin: 24px auto; padding: 0 20px; display: grid; gap: 20px; }
+    section {
+      background: var(--tarjeta);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 20px 22px;
+    }
+    section h2 { font-size: 17px; margin: 0 0 4px; }
+    .ayuda { color: var(--suave); font-size: 13px; margin: 0 0 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--borde); }
+    th { color: var(--suave); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+    td.numero, th.numero { text-align: right; }
+    .vacio { color: var(--suave); font-style: italic; }
+    form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    label { display: flex; flex-direction: column; font-size: 13px; color: var(--suave); gap: 4px; }
+    input, select {
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      min-width: 160px;
+      color: var(--texto);
+      background: #fff;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--primario);
+      background: var(--primario);
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primario-oscuro); }
+    button.secundario { background: #fff; color: var(--primario); }
+    button.secundario:hover { background: #eef0ff; }
+    button.chico { padding: 4px 10px; font-size: 13px; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 800px) { .dos-columnas { grid-template-columns: 1fr; } }
+    #resumen {
+      margin-top: 16px;
+      border: 1px dashed var(--primario);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #fafaff;
+    }
+    #resumen dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; font-size: 14px; }
+    #resumen dt { color: var(--suave); }
+    #resumen dd { margin: 0; }
+    #resumen .total { font-weight: 700; font-size: 16px; }
+    #login { text-align: center; padding: 60px 20px; }
+    #login p { color: var(--suave); }
+    #aviso {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      max-width: 420px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, .12);
+    }
+    #aviso.ok { background: var(--ok-fondo); color: var(--ok); border: 1px solid #b7e4cc; }
+    #aviso.error { background: var(--error-fondo); color: var(--error); border: 1px solid #f5c2bd; }
+    .acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+    .grid-eventos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+    .tarjeta-evento { border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+    .tarjeta-evento img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .tarjeta-evento .cuerpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .tarjeta-evento h3 { margin: 0; font-size: 16px; }
+    .tarjeta-evento .fecha { color: var(--suave); font-size: 13px; }
+    .tarjeta-evento .precio { font-weight: 700; font-size: 18px; color: var(--primario-oscuro); margin: 4px 0 8px; }
+    .tarjeta-evento button { margin-top: auto; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎟️ Eventos <span>· Venta de entradas</span></h1>
+    <div id="usuario" hidden>
+      <span id="nombreUsuario"></span>
+      <span id="rolUsuario" class="rol"></span>
+      <button id="btnSalir" class="secundario chico">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <!-- ============ Pantalla de inicio de sesión ============ -->
+  <main id="login" hidden>
+    <section>
+      <h2>Bienvenida/o</h2>
+      <p>Inicia sesión con tu cuenta de Microsoft Entra ID para ver los eventos y comprar entradas.</p>
+      <button id="btnEntrar">Iniciar sesión con Microsoft</button>
+      <p id="errorLogin" class="ayuda"></p>
+    </section>
+  </main>
+
+  <!-- ============ Aplicación (después del login) ============ -->
+  <main id="app" hidden>
+
+    <!-- Eventos: todos los ven; solo ADMIN agrega -->
+    <section>
+      <h2>Eventos disponibles</h2>
+      <p class="ayuda">GET /bff/eventos → ms-compras</p>
+      <div id="gridEventos" class="grid-eventos"></div>
+
+      <div class="solo-admin" hidden>
+        <h2 style="margin-top:20px">Agregar evento</h2>
+        <p class="ayuda">POST /bff/eventos → ms-compras (solo ADMIN)</p>
+        <form id="formEvento">
+          <label>Nombre <input name="nombre" required maxlength="150" placeholder="Rock Fest"></label>
+          <label>Fecha <input name="fecha" type="date" required></label>
+          <label>Precio <input name="precio" type="number" min="1" step="1" required placeholder="25000"></label>
+          <button type="submit">Agregar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Comprar: solo CLIENTE -->
+    <section class="solo-cliente" hidden>
+      <h2>Comprar entradas</h2>
+      <p class="ayuda">POST /bff/compras → ms-compras guarda la compra y la publica en la cola 1 (RabbitMQ)</p>
+      <form id="formCompra">
+        <label>Evento <select name="nombreEvento" id="selEvento" required></select></label>
+        <label>Cantidad <input name="cantidad" type="number" min="1" max="10" value="1" required></label>
+        <label>Nombre <input name="nombreCliente" id="nombreCliente" required maxlength="100"></label>
+        <label>Email <input name="emailCliente" id="emailCliente" type="email" required maxlength="150"></label>
+        <button type="submit">Comprar</button>
+      </form>
+
+      <div id="resumen" hidden>
+        <strong id="resumenTitulo"></strong>
+        <dl>
+          <dt>Evento</dt><dd id="rEvento"></dd>
+          <dt>Fecha del evento</dt><dd id="rFecha"></dd>
+          <dt>Entradas</dt><dd id="rCantidad"></dd>
+          <dt>Precio unitario</dt><dd id="rUnitario"></dd>
+          <dt>Total</dt><dd id="rTotal" class="total"></dd>
+        </dl>
+        <p class="ayuda" style="margin:10px 0 0">
+          Tu ticket quedó en la cola 1. El archivo del resumen estará disponible cuando el administrador procese la cola.
+        </p>
+      </div>
+    </section>
+
+    <!-- Compras: CLIENTE ve las suyas, ADMIN ve todas -->
+    <section>
+      <h2 id="tituloCompras">Mis compras</h2>
+      <p class="ayuda">GET /bff/compras → ms-compras · Resumen en S3: POST/GET /bff/resumenes/{numero}/s3 → ms-resumenes</p>
+      <table>
+        <thead>
+          <tr>
+            <th>N°</th><th>Evento</th><th>Fecha evento</th><th class="numero">Entradas</th>
+            <th class="numero">Total</th><th>Comprada</th><th>Resumen en S3</th>
+          </tr>
+        </thead>
+        <tbody id="tablaCompras"></tbody>
+      </table>
+    </section>
+
+    <!-- Panel ADMIN: cola 1 y estadísticas -->
+    <div class="dos-columnas solo-admin" hidden>
+      <section>
+        <h2>Procesar cola 1</h2>
+        <p class="ayuda">POST /bff/procesar → ms-resumenes consume la cola 1 y guarda los tickets en la tabla "ticket"</p>
+        <button id="btnProcesar">Procesar cola</button>
+        <p id="resultadoProcesar" class="ayuda" style="margin-top:12px"></p>
+      </section>
+
+      <section>
+        <h2>Estadísticas por evento</h2>
+        <p class="ayuda">GET /bff/estadisticas → ms-compras</p>
+        <button id="btnEstadisticas" class="secundario">Actualizar</button>
+        <table style="margin-top:12px">
+          <thead><tr><th>Evento</th><th class="numero">Compras</th><th class="numero">Entradas</th><th class="numero">Ingresos</th></tr></thead>
+          <tbody id="tablaEstadisticas"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <div id="aviso" hidden></div>
+
+  <!-- MSAL: librería oficial de Microsoft para iniciar sesión con Entra ID -->
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.30.0/lib/msal-browser.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
