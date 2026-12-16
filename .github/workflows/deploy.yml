@@ -181,7 +181,7 @@ jobs:
             for puerto in 8081 8082 8083; do
               ok=0
               for i in $(seq 1 30); do
-                if curl --fail --silent "http://127.0.0.1:$puerto/salud" > /dev/null; then ok=1; break; fi
+                if             curl --fail --silent http://127.0.0.1:8090/web/index.html > /dev/null && echo "Frontend desplegado en el puerto 8090" || { echo "Error: el frontend no responde"; exit 1; }
                 sleep 5
               done
               if [ "$ok" = "1" ]; then
