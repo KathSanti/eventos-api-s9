@@ -177,11 +177,11 @@ jobs:
             docker compose -f compose.ec2.yml --env-file .env up -d --remove-orphans
             docker compose -f compose.ec2.yml --env-file .env ps
 
-            # Prueba de salud. SPRINT: agregar 8082 (ms-resumenes)
+            # Prueba de salud de los 3 microservicios
             for puerto in 8081 8082 8083; do
               ok=0
               for i in $(seq 1 30); do
-                if             curl --fail --silent http://127.0.0.1:8090/web/index.html > /dev/null && echo "Frontend desplegado en el puerto 8090" || { echo "Error: el frontend no responde"; exit 1; }
+                if curl --fail --silent "http://127.0.0.1:$puerto/salud" > /dev/null; then ok=1; break; fi
                 sleep 5
               done
               if [ "$ok" = "1" ]; then
@@ -192,4 +192,12 @@ jobs:
                 exit 1
               fi
             done
+
+            # Prueba del frontend (nginx)
+            if curl --fail --silent http://127.0.0.1:8090/web/index.html > /dev/null; then
+              echo "Frontend desplegado en el puerto 8090"
+            else
+              echo "Error: el frontend no responde"
+              exit 1
+            fi
             docker image prune -f > /dev/null || true
