@@ -2,6 +2,27 @@ name: eventos-ms
 
 services:
 
+  ms-bff:
+      image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-bff:${IMAGE_TAG:-latest}
+      container_name: ms-bff
+      restart: unless-stopped
+      environment:
+        SPRING_PROFILES_ACTIVE: prod
+        # El BFF llama a los otros microservicios por la red de Docker (nombre del contenedor)
+        COMPRAS_URL: http://ms-compras:8081
+        RESUMENES_URL: http://ms-resumenes:8082
+        ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
+        ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
+        ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
+        JAVA_TOOL_OPTIONS: "-Xmx256m -XX:MaxMetaspaceSize=128m"
+      depends_on:
+        - ms-compras
+        - ms-resumenes
+      ports:
+        - "8083:8083"
+      networks:
+        - cloudnative-net
+
   ms-compras:
     image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-compras:${IMAGE_TAG:-latest}
     container_name: ms-compras
