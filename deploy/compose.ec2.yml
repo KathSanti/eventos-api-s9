@@ -1,0 +1,61 @@
+name: eventos-ms
+
+services:
+
+  ms-compras:
+    image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-compras:${IMAGE_TAG:-latest}
+    container_name: ms-compras
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-compras_db}
+      DB_USER: ${DB_USER:?Falta DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD}
+      ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JAVA_TOOL_OPTIONS: "-Xmx384m -XX:MaxMetaspaceSize=128m"
+
+    ports:
+      - "8081:8081"
+    networks:
+      - cloudnative-net #nombre red para que ms encuentre raabit  
+
+  ms-resumenes:
+    image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-resumenes:${IMAGE_TAG:-latest}
+    container_name: ms-resumenes
+    restart: unless-stopped   
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:?Falta S3_BUCKET}
+      # Credenciales lab aws
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
+      JAVA_TOOL_OPTIONS: "-Xmx320m -XX:MaxMetaspaceSize=128m"
+      DB_HOST: ${DB_HOST:?Falta DB_HOST (endpoint de RDS)}
+      #Credenciales Rds
+      DB_PORT: ${DB_PORT:-3306}
+      DB_USER: ${DB_USER:?Falta DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD}
+      RESUMENES_DB_NAME: resumenes_db
+    ports:
+      - "8082:8082"
+    networks:
+      - cloudnative-net #nombre red para que ms encuentre raabit
+
+networks:
+  cloudnative-net:
+    external: true        

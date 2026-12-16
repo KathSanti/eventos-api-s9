@@ -1,0 +1,1070 @@
+{
+  "info": {
+    "name": "Eventos MS - Demo final (Entra ID + API Gateway + RabbitMQ)",
+    "description": "Antes de la demo: carpeta 1 (guardar token ADMIN y CLIENTE). Los tokens duran aprox. 1 hora.\nNo subir a GitHub con client_secret ni tokens.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "tokenName",
+        "value": "Entra ID",
+        "type": "string"
+      },
+      {
+        "key": "grant_type",
+        "value": "authorization_code",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "https://oauth.pstmn.io/v1/callback",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "https://login.microsoftonline.com/{{tenant_id}}/oauth2/v2.0/authorize",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "https://login.microsoftonline.com/{{tenant_id}}/oauth2/v2.0/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "{{client_id}}",
+        "type": "string"
+      },
+      {
+        "key": "clientSecret",
+        "value": "{{client_secret}}",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "{{scope}}",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "authRequestParams",
+        "value": [
+          {
+            "key": "prompt",
+            "value": "login",
+            "enabled": true,
+            "send_as": "request_url"
+          }
+        ],
+        "type": "any"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "gateway_url",
+      "value": "https://ml15532p76.execute-api.us-east-1.amazonaws.com"
+    },
+    {
+      "key": "ec2_url",
+      "value": "http://184.194.141.160:8081"
+    },
+    {
+      "key": "tenant_id",
+      "value": "304e2867-4a2d-4e20-a0ca-09ad18f5dfb2"
+    },
+    {
+      "key": "client_id",
+      "value": "f3e74357-a902-4c3e-bd0b-d11d7e4c24d4"
+    },
+    {
+      "key": "client_secret",
+      "value": "",
+      "description": "Pegar aquí. NO subir a GitHub"
+    },
+    {
+      "key": "scope",
+      "value": "api://f3e74357-a902-4c3e-bd0b-d11d7e4c24d4/.default openid profile offline_access"
+    },
+    {
+      "key": "rol_admin",
+      "value": "ADMIN"
+    },
+    {
+      "key": "rol_cliente",
+      "value": "CLIENTE"
+    },
+    {
+      "key": "token_admin",
+      "value": "",
+      "description": "Se llena con 1.1"
+    },
+    {
+      "key": "token_cliente",
+      "value": "",
+      "description": "Se llena con 1.2"
+    },
+    {
+      "key": "numero",
+      "value": "",
+      "description": "Se llena solo con la última compra creada"
+    },
+    {
+      "key": "nombre_evento",
+      "value": "Concierto Demo DUOC"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Verificación - Servicios arriba (públicos, sin token)",
+      "description": "Health checks públicos. En la EC2 antes de empezar: docker ps",
+      "item": [
+        {
+          "name": "0.1 Salud ms-compras → 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras/salud",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ms-compras arriba (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2 Salud ms-resumenes → 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/resumenes/salud",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ms-resumenes arriba (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Login Entra ID: guardar token ADMIN y CLIENTE",
+      "description": "Se hace UNA vez antes de la demo (los tokens duran aprox. 1 hora). Después todas las requests usan {{token_admin}} o {{token_cliente}} sin volver a loguearse.\n\nTOKEN ADMIN:\n1. Clic en la colección → Authorization → Clear cookies\n2. Get new access token → login con el usuario ADMIN → Use Token\n3. Send en 1.1 → queda guardado en token_admin\n\nTOKEN CLIENTE:\n4. Clear cookies\n5. Get new access token → login con el usuario CLIENTE → Use Token\n6. Send en 1.2 → queda guardado en token_cliente\n\nSi el test dice que no pudo leer el token: Manage Tokens → copiar el Access Token → pegarlo en la variable correspondiente (pestaña Variables de la colección).",
+      "item": [
+        {
+          "name": "1.1 Guardar token ADMIN (después de loguearte como admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const h = pm.request.headers.get('Authorization') || '';",
+                  "if (!h.startsWith('Bearer ')) {",
+                  "  pm.test('No se pudo leer el token: cópialo desde Manage Tokens y pégalo en la variable token_admin', () => pm.expect.fail());",
+                  "  return;",
+                  "}",
+                  "const token = h.substring(7);",
+                  "let b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "while (b64.length % 4) b64 += '=';",
+                  "const p = JSON.parse(atob(b64));",
+                  "const rol = pm.collectionVariables.get('rol_admin');",
+                  "const vence = new Date(p.exp * 1000).toLocaleTimeString();",
+                  "pm.test('Usuario: ' + p.preferred_username + ' | Roles: ' + JSON.stringify(p.roles || []) + ' | Vence: ' + vence, () => {",
+                  "  pm.expect(p.roles || [], 'Este usuario no tiene el rol ' + rol + '. ¿Iniciaste sesión con el usuario correcto?').to.include(rol);",
+                  "});",
+                  "if ((p.roles || []).includes(rol)) {",
+                  "  pm.collectionVariables.set('token_admin', token);",
+                  "  console.log('Token guardado en token_admin (vence a las ' + vence + ')');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Guardar token CLIENTE (después de loguearte como cliente)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const h = pm.request.headers.get('Authorization') || '';",
+                  "if (!h.startsWith('Bearer ')) {",
+                  "  pm.test('No se pudo leer el token: cópialo desde Manage Tokens y pégalo en la variable token_cliente', () => pm.expect.fail());",
+                  "  return;",
+                  "}",
+                  "const token = h.substring(7);",
+                  "let b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "while (b64.length % 4) b64 += '=';",
+                  "const p = JSON.parse(atob(b64));",
+                  "const rol = pm.collectionVariables.get('rol_cliente');",
+                  "const vence = new Date(p.exp * 1000).toLocaleTimeString();",
+                  "pm.test('Usuario: ' + p.preferred_username + ' | Roles: ' + JSON.stringify(p.roles || []) + ' | Vence: ' + vence, () => {",
+                  "  pm.expect(p.roles || [], 'Este usuario no tiene el rol ' + rol + '. ¿Iniciaste sesión con el usuario correcto?').to.include(rol);",
+                  "});",
+                  "if ((p.roles || []).includes(rol)) {",
+                  "  pm.collectionVariables.set('token_cliente', token);",
+                  "  console.log('Token guardado en token_cliente (vence a las ' + vence + ')');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Seguridad en capas",
+      "description": "Capa 1: API Gateway como única URL pública de la API.\nCapa 2: autenticación con Entra ID (sin token o token falso → 401).\nCapa 3: autorización por rol con Spring Security (rol incorrecto → 403).\nAunque alguien llegue directo a la EC2, el microservicio igual exige token (2.3).",
+      "item": [
+        {
+          "name": "2.1 Sin token → 401",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sin token rechazado (401)', () => pm.expect(pm.response.code).to.be.oneOf([401]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Token falso → 401",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlcyI6WyJBRE1JTiJdfQ.firmaFalsa",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token inventado rechazado (401)', () => pm.expect(pm.response.code).to.be.oneOf([401]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Directo a la EC2 sin token (saltándose el gateway) → 401",
+          "request": {
+            "method": "GET",
+            "url": "{{ec2_url}}/api/compras",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El microservicio rechaza aunque se salten el gateway (401)', () => pm.expect(pm.response.code).to.be.oneOf([401]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 ADMIN crea evento → 201 [AJUSTAR body]",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/eventos",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombre_evento}}\",\n  \"fecha\": \"2026-12-20\",\n  \"lugar\": \"Santiago\",\n  \"capacidad\": 100,\n  \"precio\": 15000\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin puede crear evento (200/201)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 CLIENTE intenta crear evento → 403 [AJUSTAR body]",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/eventos",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Evento no autorizado\",\n  \"fecha\": \"2026-12-20\",\n  \"lugar\": \"Santiago\",\n  \"capacidad\": 100,\n  \"precio\": 15000\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cliente NO puede crear evento (403)', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Compras → Cola 1 (boletas.queue)",
+      "description": "ms-compras publica cada compra en compras.exchange (routing key boleta.creada) → boletas.queue.\nEn RabbitMQ: Queues → boletas.queue → 'Ready' sube a 3 y los mensajes quedan esperando hasta que se procese la cola (carpeta 4).",
+      "item": [
+        {
+          "name": "3.1 Compra 1 → 201 (CLIENTE)",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/compras",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCliente\": \"María González\",\n  \"emailCliente\": \"maria.gonzalez@duoc.cl\",\n  \"nombreEvento\": \"{{nombre_evento}}\",\n  \"cantidad\": 2\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Compra registrada (200/201)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const b = pm.response.json();",
+                  "const n = b.numero || b.id || b.numeroCompra;",
+                  "if (n) { pm.collectionVariables.set('numero', n); console.log('numero guardado:', n); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Compra 2 → 201 (CLIENTE)",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/compras",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCliente\": \"Pedro Soto\",\n  \"emailCliente\": \"pedro.soto@duoc.cl\",\n  \"nombreEvento\": \"{{nombre_evento}}\",\n  \"cantidad\": 1\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Compra registrada (200/201)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const b = pm.response.json();",
+                  "const n = b.numero || b.id || b.numeroCompra;",
+                  "if (n) { pm.collectionVariables.set('numero', n); console.log('numero guardado:', n); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Compra 3 → 201 (CLIENTE)",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/compras",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCliente\": \"Ana Rojas\",\n  \"emailCliente\": \"ana.rojas@duoc.cl\",\n  \"nombreEvento\": \"{{nombre_evento}}\",\n  \"cantidad\": 4\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Compra registrada (200/201)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const b = pm.response.json();",
+                  "const n = b.numero || b.id || b.numeroCompra;",
+                  "if (n) { pm.collectionVariables.set('numero', n); console.log('numero guardado:', n); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Listar compras → 200 (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Listado de compras (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Endpoint adicional: procesar Cola 1",
+      "description": "ms-resumenes consume manualmente los mensajes de boletas.queue y guarda los tickets.\nEn RabbitMQ: 'Ready' de boletas.queue baja a 0.",
+      "item": [
+        {
+          "name": "4.1 Procesar cola → 200 (ADMIN) [CONFIRMAR rol]",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/resumenes/procesar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cola procesada (200/201/202)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 202]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Tickets: resumen, S3, modificar y eliminar",
+      "description": "Usa el número de la última compra creada (variable numero).\nDespués de 5.2 mostrar el archivo en AWS → S3 → bucket.",
+      "item": [
+        {
+          "name": "5.1 Ver resumen generado por ms-resumenes → 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Resumen generado (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Subir ticket a S3 → 201",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}/s3",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ticket subido a S3 (201)', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Descargar ticket desde S3 → 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}/s3",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ticket descargado de S3 (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Modificar ticket en S3 (archivo nuevo) → 200",
+          "request": {
+            "method": "PUT",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}/s3",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Elegir el archivo modificado"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Body → form-data → en la fila 'file' elegir un archivo con Select Files."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ticket modificado en S3 (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 CLIENTE intenta eliminar de S3 → 403",
+          "request": {
+            "method": "DELETE",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}/s3",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cliente NO puede eliminar (403)', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.6 ADMIN elimina ticket de S3 → 204",
+          "request": {
+            "method": "DELETE",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}/s3",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ticket eliminado de S3 (204)', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.7 Descargar ticket eliminado → 404",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}/s3",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El ticket ya no está en S3 (404)', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.8 Consultar compra por número → 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras/{{numero}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Compra encontrada (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Estadísticas de ventas y reservas por evento",
+      "item": [
+        {
+          "name": "6.1 ADMIN ve estadísticas por evento → 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras/estadisticas",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estadísticas por evento (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "console.log(pm.response.json());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 CLIENTE intenta ver estadísticas → 403",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/compras/estadisticas",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cliente NO ve estadísticas (403)', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Error → Cola 2 (boletas_error.queue) [AJUSTAR]",
+      "description": "A la cola 2 solo llega lo que el código publica con routing key boleta.error (donde se llama a enviarError). Un 401/403 NO llega a la cola.\nEn RabbitMQ: Queues → boletas_error.queue → Get messages.",
+      "item": [
+        {
+          "name": "7.1 Compra que provoca error de negocio [AJUSTAR]",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/compras",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCliente\": \"Cliente Error\",\n  \"emailCliente\": \"error@duoc.cl\",\n  \"nombreEvento\": \"Evento Inexistente XYZ\",\n  \"cantidad\": 0\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Resiliencia: ms-resumenes caído",
+      "description": "A (EC2): docker stop ms-resumenes ; docker ps\nB: 8.1 → la compra funciona igual\nC (RabbitMQ): boletas.queue Ready = 1 (el mensaje espera)\nD: 8.2 → 502/503, ms-resumenes no está\nE (EC2): docker start ms-resumenes ; docker logs -f ms-resumenes\nF: 8.3 → procesa el mensaje que esperaba (Ready vuelve a 0)\nG: 8.4 → el ticket está, no se perdió nada",
+      "item": [
+        {
+          "name": "8.1 Compra con ms-resumenes apagado → 201",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/compras",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCliente\": \"Diego Muñoz\",\n  \"emailCliente\": \"diego.munoz@duoc.cl\",\n  \"nombreEvento\": \"{{nombre_evento}}\",\n  \"cantidad\": 3\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ms-compras sigue funcionando (200/201)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const b = pm.response.json();",
+                  "const n = b.numero || b.id || b.numeroCompra;",
+                  "if (n) { pm.collectionVariables.set('numero', n); console.log('numero guardado:', n); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.2 Procesar con ms-resumenes apagado → 5xx",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/resumenes/procesar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ms-resumenes no disponible (500/502/503/504)', () => pm.expect(pm.response.code).to.be.oneOf([500, 502, 503, 504]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.3 Tras docker start: procesar cola → 200",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/api/resumenes/procesar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Procesó el mensaje pendiente (200/201/202)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 202]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.4 Ticket de la compra que esperaba → 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/resumenes/{{numero}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La compra no se perdió (200)', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

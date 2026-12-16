@@ -1,0 +1,54 @@
+# =====================================================================
+#  Docker Compose para TU COMPUTADOR (desarrollo local).
+#  Levanta la base de datos de ms-compras (MySQL) y el microservicio.
+#
+#  Uso:      cp .env.example .env      (completa las 3 variables ENTRA_*)
+#            docker compose up --build
+#  Solo BD:  docker compose up -d mysql-compras   (y corres ms-compras desde el IDE)
+#  Detener:  docker compose down        (con -v borras también los datos)
+# =====================================================================
+name: eventos-s7-local
+
+services:
+
+  # Base de datos de ms-compras
+  mysql-compras:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: compras_db
+      MYSQL_USER: compras_app
+      MYSQL_PASSWORD: ${DB_PASSWORD:-clave-local-123}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "3306:3306"   # para conectarte desde el IDE o MySQL Workbench
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    volumes:
+      - compras_data:/var/lib/mysql
+
+  ms-compras:
+    build: ./ms-compras
+    depends_on:
+      mysql-compras:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql-compras          # nombre del servicio de arriba (red interna de Docker)
+      DB_NAME: compras_db
+      DB_USER: compras_app
+      DB_PASSWORD: ${DB_PASSWORD:-clave-local-123}
+      ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER en .env}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI en .env}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE en .env}
+    ports:
+      - "8081:8081"
+
+  # -------------------------------------------------------------------
+  # SPRINT SEMANA 7: agregar los servicios "rabbitmq" y "ms-resumenes"
+  # -------------------------------------------------------------------
+
+volumes:
+  compras_data:
