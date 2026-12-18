@@ -1,0 +1,484 @@
+{
+  "info": {
+    "_postman_id": "547d93a1-b2aa-422d-8c3d-6e507df11c05",
+    "name": "Eventos S9 · Pruebas del BFF (seguridad y resiliencia)",
+    "description": "Pruebas de las rutas /bff que usa el frontend, a través de API Gateway.\n\nANTES DE EMPEZAR\n• Variables: pega el secreto de cliente de Entra ID (postman-s7) en client_secret, en Current value (así no se exporta ni se sube a GitHub).\n• El evento de la variable nombre_evento tiene que existir.\n\nLOGIN (carpeta 1)\n1. Clic en la colección → pestaña Authorization → Get New Access Token → inicia sesión como CLIENTE (Ignacio) → Use Token → envía 1.1.\n2. Otra vez Get New Access Token → inicia sesión como ADMIN (María) → Use Token → envía 1.2.\nLos tokens duran 1 hora.\n\nRESILIENCIA (carpeta 3)\nA (EC2): docker stop ms-resumenes → 3.1 y 3.2\nB (EC2): docker start ms-resumenes → esperar ~40 s → 3.3",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "tokenName",
+        "value": "Entra ID",
+        "type": "string"
+      },
+      {
+        "key": "grant_type",
+        "value": "authorization_code",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "https://oauth.pstmn.io/v1/callback",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "https://login.microsoftonline.com/{{tenant_id}}/oauth2/v2.0/authorize",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "https://login.microsoftonline.com/{{tenant_id}}/oauth2/v2.0/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "{{client_id}}",
+        "type": "string"
+      },
+      {
+        "key": "clientSecret",
+        "value": "{{client_secret}}",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "{{scope}}",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "authRequestParams",
+        "value": [
+          {
+            "key": "prompt",
+            "value": "login",
+            "enabled": true,
+            "send_as": "request_url"
+          }
+        ],
+        "type": "any"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "gateway_url",
+      "value": "https://ml15532p76.execute-api.us-east-1.amazonaws.com"
+    },
+    {
+      "key": "tenant_id",
+      "value": "304e2867-4a2d-4e20-a0ca-09ad18f5dfb2"
+    },
+    {
+      "key": "client_id",
+      "value": "f3e74357-a902-4c3e-bd0b-d11d7e4c24d4"
+    },
+    {
+      "key": "client_secret",
+      "value": ""
+    },
+    {
+      "key": "scope",
+      "value": "api://f3e74357-a902-4c3e-bd0b-d11d7e4c24d4/.default openid profile offline_access"
+    },
+    {
+      "key": "rol_admin",
+      "value": "ADMIN"
+    },
+    {
+      "key": "rol_cliente",
+      "value": "CLIENTE"
+    },
+    {
+      "key": "token_admin",
+      "value": ""
+    },
+    {
+      "key": "token_cliente",
+      "value": ""
+    },
+    {
+      "key": "nombre_evento",
+      "value": "Concierto Demo DUOC"
+    },
+    {
+      "key": "numero",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login con Entra ID: guardar los tokens",
+      "description": "Usan el login de la colección (pestaña Authorization). Cada una revisa el rol y guarda el token en su variable.",
+      "item": [
+        {
+          "name": "1.1 Guardar token CLIENTE (después de iniciar sesión como Ignacio)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lee el token con el que se envió esta petición (el de la pestaña Authorization de la colección)",
+                  "const h = pm.request.headers.get('Authorization') || '';",
+                  "if (!h.startsWith('Bearer ')) {",
+                  "  pm.test('No hay token: en la colección, Authorization → Get New Access Token → Use Token', () => pm.expect.fail());",
+                  "  return;",
+                  "}",
+                  "const token = h.substring(7);",
+                  "let b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "while (b64.length % 4) b64 += '=';",
+                  "const datos = JSON.parse(atob(b64));",
+                  "const rol = pm.collectionVariables.get('rol_cliente');",
+                  "pm.test('Usuario: ' + datos.preferred_username + ' | Roles: ' + JSON.stringify(datos.roles || []), () => {",
+                  "  pm.expect(datos.roles || [], '¿Iniciaste sesión con un usuario ' + rol + '?').to.include(rol);",
+                  "});",
+                  "if ((datos.roles || []).includes(rol)) {",
+                  "  pm.collectionVariables.set('token_cliente', token);",
+                  "  console.log('token_cliente guardado. Vence:', new Date(datos.exp * 1000).toLocaleTimeString());",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/bff/eventos",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "eventos"
+              ]
+            },
+            "description": "Primero: colección → Authorization → Get New Access Token → iniciar sesión como CLIENTE → Use Token."
+          }
+        },
+        {
+          "name": "1.2 Guardar token ADMIN (después de iniciar sesión como María)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lee el token con el que se envió esta petición (el de la pestaña Authorization de la colección)",
+                  "const h = pm.request.headers.get('Authorization') || '';",
+                  "if (!h.startsWith('Bearer ')) {",
+                  "  pm.test('No hay token: en la colección, Authorization → Get New Access Token → Use Token', () => pm.expect.fail());",
+                  "  return;",
+                  "}",
+                  "const token = h.substring(7);",
+                  "let b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "while (b64.length % 4) b64 += '=';",
+                  "const datos = JSON.parse(atob(b64));",
+                  "const rol = pm.collectionVariables.get('rol_admin');",
+                  "pm.test('Usuario: ' + datos.preferred_username + ' | Roles: ' + JSON.stringify(datos.roles || []), () => {",
+                  "  pm.expect(datos.roles || [], '¿Iniciaste sesión con un usuario ' + rol + '?').to.include(rol);",
+                  "});",
+                  "if ((datos.roles || []).includes(rol)) {",
+                  "  pm.collectionVariables.set('token_admin', token);",
+                  "  console.log('token_admin guardado. Vence:', new Date(datos.exp * 1000).toLocaleTimeString());",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/bff/eventos",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "eventos"
+              ]
+            },
+            "description": "Primero: colección → Authorization → Get New Access Token → iniciar sesión como ADMIN → Use Token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. BFF: nadie entra sin permiso",
+      "item": [
+        {
+          "name": "2.1 Sin token → 401 (API Gateway)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sin token no entra: 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/bff/eventos",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "eventos"
+              ]
+            },
+            "description": "Capa 1: el autorizador JWT de API Gateway rechaza la petición. Ni siquiera llega a la EC2.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "2.2 CLIENTE intenta procesar la cola → 403 (Spring Security)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El CLIENTE no tiene permiso: 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Lo bloquea el @PreAuthorize del BFF', () => pm.expect(pm.response.json().mensaje).to.include('rol'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/bff/procesar",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "procesar"
+              ]
+            },
+            "description": "Capa 2: el token es válido, pero /bff/procesar es solo para ADMIN.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.3 Con token → 200 (el BFF llama a ms-compras)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El BFF responde: 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve la lista de eventos de ms-compras', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/bff/eventos",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "eventos"
+              ]
+            },
+            "description": "El BFF reenvía el token del usuario a ms-compras y devuelve su respuesta.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. BFF: resiliencia con ms-resumenes caído",
+      "description": "A (EC2): docker stop ms-resumenes → 3.1 y 3.2\nB (EC2): docker start ms-resumenes → esperar ~40 s → 3.3",
+      "item": [
+        {
+          "name": "3.1 Compra con ms-resumenes apagado → 201 (cola 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ms-compras sigue vendiendo: 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "if (b.numeroResumen) { pm.collectionVariables.set('numero', b.numeroResumen); console.log('Compra N°', b.numeroResumen, 'esperando en boletas.queue'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/bff/compras",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "compras"
+              ]
+            },
+            "description": "Antes: en la EC2, docker stop ms-resumenes.\nLa compra funciona igual y el ticket queda esperando en boletas.queue (míralo en el panel de RabbitMQ).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_cliente}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCliente\": \"Ignacio Araya\",\n  \"emailCliente\": \"ignacio@duoc.cl\",\n  \"nombreEvento\": \"{{nombre_evento}}\",\n  \"cantidad\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.2 Procesar con ms-resumenes apagado → 503 (BFF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ms-resumenes no disponible: 503', () => pm.response.to.have.status(503));",
+                  "pm.test('Lo responde el BFF, no API Gateway', () => pm.expect(pm.response.json().mensaje).to.include('no está disponible'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/bff/procesar",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "procesar"
+              ]
+            },
+            "description": "El BFF no logra conectarse con ms-resumenes y responde 503 con su propio mensaje. El ticket sigue seguro en la cola.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.3 Después de docker start → procesar → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Procesó la cola: 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Guardó el ticket que esperaba', () => pm.expect(pm.response.json().ticketsGuardados).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/bff/procesar",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "bff",
+                "procesar"
+              ]
+            },
+            "description": "Antes: en la EC2, docker start ms-resumenes y esperar unos 40 segundos.\nEl ticket que esperaba en la cola 1 se guarda en la tabla: no se perdió ninguno.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
